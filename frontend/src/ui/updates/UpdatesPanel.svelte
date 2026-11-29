@@ -37,6 +37,7 @@
     let confirming = $state(false);
     let risks = $state<string[]>([]);
     let preparingRestart = $state(false);
+    let installing = $state(false);
 
     const version = $derived($updateState.currentVersion || $appVersionInfo?.version || '');
     const platform = $derived(
@@ -63,6 +64,16 @@
         return `Checked at ${date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
     }
 
+    async function runInstall(): Promise<void> {
+        if (installing) return;
+        installing = true;
+        try {
+            await installUpdate();
+        } finally {
+            installing = false;
+        }
+    }
+
     async function beginRestart(): Promise<void> {
         if (preparingRestart) return;
         preparingRestart = true;
@@ -72,7 +83,7 @@
             preparingRestart = false;
         }
         if (risks.length === 0) {
-            void installUpdate();
+            void runInstall();
             return;
         }
         confirming = true;
@@ -80,7 +91,7 @@
 
     function confirmRestart(): void {
         confirming = false;
-        void installUpdate();
+        void runInstall();
     }
 
     function cancelRestart(): void {
@@ -134,8 +145,8 @@
                 {#if android}
                     Update APK is ready. Complete installation in Android's system installer.
                     <div class="updates-actions">
-                        <button class="updates-btn primary" type="button" onclick={() => void installUpdate()}>
-                            Install update
+                        <button class="updates-btn primary" type="button" onclick={() => void runInstall()} disabled={installing}>
+                            {installing ? 'Opening installer…' : 'Install update'
                         </button>
                     </div>
                 {:else}
@@ -166,18 +177,18 @@
                             {#each risks as risk (risk)}<li>{risk}</li>{/each}
                         </ul>
                         <div class="updates-confirm-buttons">
-                            <button class="updates-btn primary" type="button" onclick={confirmRestart}>
-                                <RotateCwIcon size={15} strokeWidth={2} aria-hidden="true" /> {android ? 'Continue to installer' : 'Restart anyway'}
+                            <button class="updates-btn primary" type="button" onclick={confirmRestart} disabled={installing}>
+                                <RotateCwIcon size={15} strokeWidth={2} aria-hidden="true" /> {installing ? 'Opening installer…' : android ? 'Continue to installer' : 'Restart anyway'}
                             </button>
                             <button class="updates-btn ghost" type="button" onclick={cancelRestart}>Cancel</button>
                         </div>
                     </div>
                 {:else}
-                    <button class="updates-btn primary" type="button" onclick={beginRestart} disabled={preparingRestart}>
+                    <button class="updates-btn primary" type="button" onclick={beginRestart} disabled={preparingRestart || installing}>
                         {#if android}
-                            <DownloadIcon size={15} strokeWidth={2} aria-hidden="true" /> Install update
+                            <DownloadIcon size={15} strokeWidth={2} aria-hidden="true" /> {installing ? 'Opening installer…' : 'Install update'}
                         {:else}
-                            <RotateCwIcon size={15} strokeWidth={2} aria-hidden="true" /> Restart to update
+                            <RotateCwIcon size={15} strokeWidth={2} aria-hidden="true" /> {installing ? 'Installing…' : 'Restart to update'}
                         {/if}
                     </button>
                 {/if}
