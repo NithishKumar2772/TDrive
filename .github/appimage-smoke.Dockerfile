@@ -1,5 +1,9 @@
 FROM ubuntu:22.04
 
+# Ubuntu's minimal image has no CA bundle. Reuse the trusted runner roots so
+# HTTPS package downloads remain verified during the image build.
+COPY --from=runner-ca /ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+
 # The hosted runner's network path does not reliably allow HTTP package
 # downloads on port 80. Use HTTPS and retry transient mirror failures rather
 # than failing the Linux build before the AppImage itself is exercised.
