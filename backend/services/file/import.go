@@ -320,6 +320,9 @@ func scanArchiveForImportLimit(ctx context.Context, archivePath string, maxScann
 			}
 			scannedBytes += entry.Size
 		}
+		if entry.skip {
+			return nil
+		}
 		if root := ignoredArchiveRoot(entry.RelPath, entry.IsDir); root != "" {
 			if len(ignoredRoots) < maxImportItems {
 				ignoredRoots[root] = struct{}{}
