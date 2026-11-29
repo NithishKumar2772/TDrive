@@ -213,6 +213,7 @@ let failedIndex: NoticeIndex | undefined;
 const removedTelegramLegacyTexts = new Set([
     'Nothing was removed from Telegram.',
     'لم تتم إزالة أي شيء من Telegram.',
+    'টেলিগ্রাম থেকে কিছুই সরানো হয়নি।',
     'টেলিগ্রাম থেকে কিছুই সরানো হয়নি。',
     'Nichts wurde aus dem Telegramm entfernt.',
     'No se eliminó nada de Telegram.',
