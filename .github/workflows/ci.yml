@@ -7,6 +7,7 @@ on:
   push:
     branches:
       - master
+  workflow_dispatch:
 
 # Keep only the newest validation run for a PR branch. This prevents rapid
 # review-fix commits from leaving stale, expensive platform builds queued.
