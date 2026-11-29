@@ -156,7 +156,11 @@ function indexNoticeSources(sources: readonly string[]): NoticeIndex {
     const exact = new Map<string, string | null>();
     const templates: Template[] = [];
     for (const source of sources) {
-        const variants = new Set([...copies.map((copy) => copy(source)), ...legacyCatalogValues(source), ...(legacyCatalogAliases[source] ?? [])]);
+        const variants = new Set([
+            ...copies.map((copy) => copy(source)),
+            ...legacyCatalogValues(source),
+            ...(legacyCatalogAliases[source] ?? []),
+        ]);
         for (const text of variants) {
             const [first, ...rest] = text.matchAll(PLACEHOLDER);
             if (first) {
