@@ -156,6 +156,15 @@ describe('update policy', () => {
         ]);
     });
 
+    it('treats an unavailable desktop mount status as a restart risk', async () => {
+        bindings.MountStatus.mockRejectedValueOnce(new Error('mount status unavailable'));
+        const { mod } = await loadModule();
+
+        const risks = await mod.getRestartRisks();
+
+        expect(risks).toContain('The mounted drive status could not be verified. Check it before updating.');
+    });
+
     it('has no restart risks when idle', async () => {
         bindings.MountStatus.mockResolvedValue({ mounted: false });
         const { mod } = await loadModule();
