@@ -146,7 +146,7 @@
                     Update APK is ready. Complete installation in Android's system installer.
                     <div class="updates-actions">
                         <button class="updates-btn primary" type="button" onclick={() => void runInstall()} disabled={installing}>
-                            {installing ? 'Opening installer…' : 'Install update'
+                            {installing ? 'Opening installer…' : 'Install update'}
                         </button>
                     </div>
                 {:else}
