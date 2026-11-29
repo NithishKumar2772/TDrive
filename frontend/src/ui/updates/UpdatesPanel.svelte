@@ -65,10 +65,6 @@
 
     async function beginRestart(): Promise<void> {
         if (preparingRestart) return;
-        if (android) {
-            void installUpdate();
-            return;
-        }
         preparingRestart = true;
         try {
             risks = await getRestartRisks();
@@ -165,13 +161,13 @@
             </div>
             <div class="updates-actions">
                 {#if confirming}
-                    <div class="updates-confirm" role="group" aria-label="Confirm restart">
+                    <div class="updates-confirm" role="group" aria-label={android ? 'Confirm installation' : 'Confirm restart'}>
                         <ul class="updates-risks">
                             {#each risks as risk (risk)}<li>{risk}</li>{/each}
                         </ul>
                         <div class="updates-confirm-buttons">
                             <button class="updates-btn primary" type="button" onclick={confirmRestart}>
-                                <RotateCwIcon size={15} strokeWidth={2} aria-hidden="true" /> Restart anyway
+                                <RotateCwIcon size={15} strokeWidth={2} aria-hidden="true" /> {android ? 'Continue to installer' : 'Restart anyway'}
                             </button>
                             <button class="updates-btn ghost" type="button" onclick={cancelRestart}>Cancel</button>
                         </div>
