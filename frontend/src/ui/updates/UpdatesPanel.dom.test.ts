@@ -173,6 +173,8 @@ describe('UpdatesPanel', () => {
         const button = byText('Install update') as HTMLButtonElement;
         button.click();
         await tick();
+        await Promise.resolve();
+        await Promise.resolve();
         flushSync();
 
         expect(actions.installUpdate).toHaveBeenCalledOnce();
@@ -182,6 +184,7 @@ describe('UpdatesPanel', () => {
 
         finishInstall();
         await tick();
+        await Promise.resolve();
         flushSync();
         expect(button.disabled).toBe(false);
     });
