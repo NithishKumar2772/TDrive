@@ -249,13 +249,21 @@ export async function getRestartRisks(): Promise<string[]> {
     if (state.transferActivity.download) {
         risks.push('A download is in progress and will be cancelled.');
     }
-    try {
-        const mount = await getMountStatus();
-        if (mount?.mounted) {
-            risks.push('The mounted drive will be ejected first.');
+    // Phones do not expose the desktop WebDAV mount. On desktop, an unknown
+    // mount state is a risk too: never treat a failed status check as proof
+    // that it is safe to replace the running application.
+    if (!isMobilePlatform()) {
+        try {
+            const mount = await getMountStatus();
+            if (mount?.mounted) {
+                risks.push('The mounted drive will be ejected first.');
+            } else if (mount?.mounted !== false) {
+                risks.push('The mounted drive status could not be verified. Check it before updating.');
+            }
+        } catch (err) {
+            console.warn('MountStatus during restart check failed:', err);
+            risks.push('The mounted drive status could not be verified. Check it before updating.');
         }
-    } catch (err) {
-        console.warn('MountStatus during restart check failed:', err);
     }
     if (state.encryption?.passwordRemembered) {
         risks.push("You'll re-enter your encryption password after restart.");
