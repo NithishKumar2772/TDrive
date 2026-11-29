@@ -204,7 +204,38 @@ function recoverField(text: string, { exact, templates }: NoticeIndex): NoticeMe
 const IMPORT_SEPARATOR = ' · ';
 let importedIndex: NoticeIndex | undefined;
 let failedIndex: NoticeIndex | undefined;
-let removedTelegramIndex: NoticeIndex | undefined;
+
+// Exact rendered values written by older desktop catalogues before product
+// names were normalized. Keep these aliases so existing Activity history
+// still follows the selected language after a later catalogue changes the
+// display spelling of Telegram. Matching is exact: filenames/diagnostics are
+// never reclassified as application copy.
+const removedTelegramLegacyTexts = new Set([
+    'Nothing was removed from Telegram.',
+    'لم تتم إزالة أي شيء من Telegram.',
+    'টেলিগ্রাম থেকে কিছুই সরানো হয়নি。',
+    'Nichts wurde aus dem Telegramm entfernt.',
+    'No se eliminó nada de Telegram.',
+    'هیچ‌چیز از Telegram حذف نشد.',
+    "Rien n'a été retiré de Telegram.",
+    'שום דבר לא הוסר מטלגרם.',
+    'टेलीग्राम से कुछ भी नहीं हटाया गया।',
+    'Tidak ada yang dihapus dari Telegram.',
+    'Nulla è stato rimosso dal telegramma.',
+    '電報から削除されたものは何もありません。',
+    '텔레그램에서 아무것도 제거되지 않았습니다.',
+    'Er is niets uit Telegram verwijderd.',
+    'Nic nie zostało usunięte z Telegramu.',
+    'Nada foi removido do Telegram.',
+    'Из телеграммы ничего не удалили.',
+    'ไม่มีอะไรถูกลบออกจากโทรเลข',
+    "Telegram'dan hiçbir şey kaldırılmadı.",
+    'З Telegram нічого не було вилучено.',
+    'Telegram سے کچھ حذف نہیں کیا گیا۔',
+    'Không có gì bị xóa khỏi Telegram.',
+    '电报中没有任何内容被删除。',
+    '電報中沒有任何內容被刪除。',
+]);
 
 function recoverImportSummary(text: string): NoticeCopy['title'] {
     const separatorAt = text.indexOf(IMPORT_SEPARATOR);
@@ -251,13 +282,9 @@ export function recoverLegacyNotice(title: string, body: string): NoticeCopy | u
     let titleCopy = recoverLegacyNoticeCopy(title, 'title');
     const isImport = titleCopy && ('parts' in titleCopy ||
         ['Import failed', 'Imported 1 file', 'Imported {count} files'].includes(titleCopy.source));
-    // This exact sentence can be shared by unrelated translations in the
-    // full catalogue. Resolve it against its own source key before leaving it
-    // as untranslated legacy text.
-    const removedTelegram = recoverField(
-        body,
-        removedTelegramIndex ??= indexNoticeSources(['Nothing was removed from Telegram.']),
-    );
+    const removedTelegram = removedTelegramLegacyTexts.has(body)
+        ? { source: 'Nothing was removed from Telegram.' }
+        : undefined;
     const bodyCopy = (isImport ? recoverLegacyImportBody(body) : undefined)
         ?? removedTelegram
         ?? recoverLegacyNoticeCopy(body, 'body');
