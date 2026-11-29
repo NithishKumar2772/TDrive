@@ -21,7 +21,7 @@ let app: Record<string, unknown> | null = null;
 let disposeNotificationEffects: (() => void) | undefined;
 
 function toast(id: string): HTMLElement | null {
-    return document.querySelector<HTMLElement>(`.toast[data-id="${id}"]`);
+    return document.querySelector<HTMLElement>(`.toast[data-id="${id}"]:not([aria-hidden="true"])`);
 }
 
 beforeAll(() => {
