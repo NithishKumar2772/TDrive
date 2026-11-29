@@ -501,7 +501,33 @@ func (s *Service) Install() error {
 	// staging. Keep the verified staged APK available so the user can reopen
 	// the system installer without downloading or copying it again.
 	if s.state.Phase == PhaseInstalled && s.target.Kind == "apk" && s.target.Path != "" {
+		path := s.target.Path
+		var asset Asset
+		if s.asset != nil {
+			asset = *s.asset
+		}
+		want := s.checksums[asset.Name]
 		s.mu.Unlock()
+
+		// The system installer may have been cancelled after staging. Recheck
+		// the retained APK before every retry: app-private storage is not a
+		// substitute for the release digest once the file has left payload.
+		if want == "" || asset.Name == "" {
+			return ErrNotReady
+		}
+		if err := verifyFile(path, asset.Size, want); err != nil {
+			s.mu.Lock()
+			if s.state.Phase == PhaseInstalled && s.target.Path == path {
+				s.state.Phase = PhaseAvailable
+				s.state.DownloadedBytes = 0
+				s.state.Error = userMessage(ErrChecksumMismatch)
+				s.state.ErrorStage = "install"
+				s.target = Target{}
+				s.emitLocked()
+			}
+			s.mu.Unlock()
+			return ErrChecksumMismatch
+		}
 		return nil
 	}
 	if s.state.Phase != PhaseReady || s.payload == "" {
