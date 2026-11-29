@@ -2,6 +2,8 @@ package updater
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"crypto/ed25519"
 	"errors"
 	"net/http"
@@ -718,14 +720,48 @@ func TestUserMessage(t *testing.T) {
 }
 
 func TestInstalledAPKCanBeOpenedAgainAfterInstallerCancellation(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "TDrive-update.apk")
+	payload := []byte("verified Android APK payload")
+	if err := os.WriteFile(path, payload, 0o600); err != nil {
+		t.Fatalf("write staged APK: %v", err)
+	}
+	digest := sha256.Sum256(payload)
+	asset := Asset{Name: "TDrive-v1.7.0-android-arm64.apk", Size: int64(len(payload))}
 	s := &Service{
-		state:  State{Phase: PhaseInstalled},
-		target: Target{Path: filepath.Join(t.TempDir(), "TDrive-update.apk"), Kind: "apk"},
+		state:     State{Phase: PhaseInstalled},
+		target:    Target{Path: path, Kind: "apk"},
+		asset:     &asset,
+		checksums: map[string]string{asset.Name: hex.EncodeToString(digest[:])},
 	}
 	if err := s.Install(); err != nil {
 		t.Fatalf("retrying staged APK installation: %v", err)
 	}
-	if got := s.InstalledPath(); got != s.target.Path {
-		t.Fatalf("InstalledPath() = %q, want %q", got, s.target.Path)
+	if got := s.InstalledPath(); got != path {
+		t.Fatalf("InstalledPath() = %q, want %q", got, path)
+	}
+}
+
+func TestInstalledAPKRetryRejectsModifiedStagedPayload(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "TDrive-update.apk")
+	original := []byte("verified Android APK payload")
+	if err := os.WriteFile(path, []byte("tampered Android APK payload"), 0o600); err != nil {
+		t.Fatalf("write modified staged APK: %v", err)
+	}
+	digest := sha256.Sum256(original)
+	asset := Asset{Name: "TDrive-v1.7.0-android-arm64.apk", Size: int64(len(original))}
+	s := &Service{
+		state:     State{Phase: PhaseInstalled},
+		target:    Target{Path: path, Kind: "apk"},
+		asset:     &asset,
+		checksums: map[string]string{asset.Name: hex.EncodeToString(digest[:])},
+	}
+	if err := s.Install(); !errors.Is(err, ErrChecksumMismatch) {
+		t.Fatalf("Install() error = %v, want ErrChecksumMismatch", err)
+	}
+	if got := s.State().Phase; got != PhaseAvailable {
+		t.Fatalf("phase = %q, want %q after rejecting modified APK", got, PhaseAvailable)
+	}
+	if got := s.InstalledPath(); got != "" {
+		t.Fatalf("InstalledPath() = %q after rejecting modified APK, want empty", got)
 	}
 }
