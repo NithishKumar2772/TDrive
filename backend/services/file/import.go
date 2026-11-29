@@ -314,12 +314,10 @@ func scanArchiveForImportLimit(ctx context.Context, archivePath string, maxScann
 		// tar.Reader.Next must discard an entry before it can reach the next
 		// header. Reject an over-budget stream at the header, before that discard
 		// decompresses attacker-controlled payload bytes during planning.
-		if !entry.IsDir {
-			if entry.Size < 0 || entry.Size > byteBudget-scannedBytes {
-				return errArchiveScanByteLimit
-			}
-			scannedBytes += entry.Size
+		if entry.Size < 0 || entry.Size > byteBudget-scannedBytes {
+			return errArchiveScanByteLimit
 		}
+		scannedBytes += entry.Size
 		if entry.skip {
 			return nil
 		}
