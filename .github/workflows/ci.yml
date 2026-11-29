@@ -656,7 +656,10 @@ jobs:
           export TDRIVE_LINUXDEPLOY="$RUNNER_TEMP/appimage-tools/linuxdeploy-x86_64.AppImage"
           export TDRIVE_APPIMAGETOOL="$RUNNER_TEMP/appimage-tools/appimagetool-x86_64.AppImage"
           bash scripts/package-appimage.sh build/bin/TDrive ci dist
-          docker build -f .github/appimage-smoke.Dockerfile -t tdrive-appimage-smoke scripts
+          mkdir -p "$RUNNER_TEMP/tdrive-runner-ca"
+          cp /etc/ssl/certs/ca-certificates.crt "$RUNNER_TEMP/tdrive-runner-ca/ca-certificates.crt"
+          docker buildx build --load --build-context runner-ca="$RUNNER_TEMP/tdrive-runner-ca" \
+            -f .github/appimage-smoke.Dockerfile -t tdrive-appimage-smoke scripts
           mkdir -p appimage-smoke-artifacts
           chmod 777 appimage-smoke-artifacts
           docker run --rm --network none --security-opt seccomp=unconfined \
