@@ -160,6 +160,32 @@ describe('UpdatesPanel', () => {
         expect(actions.installUpdate).toHaveBeenCalledOnce();
     });
 
+    it('prevents duplicate Android installer requests while the native bridge is pending', async () => {
+        appVersionInfo.set({ version: '1.6.0', os: 'android', arch: 'arm64', devBuild: false });
+        vi.mocked(actions.getRestartRisks).mockResolvedValueOnce([]);
+        let finishInstall!: () => void;
+        vi.mocked(actions.installUpdate).mockImplementationOnce(() => new Promise<void>((resolve) => {
+            finishInstall = resolve;
+        }));
+        setState({ phase: 'ready', installable: true, latest: release('1.7.0') });
+        setup();
+
+        const button = byText('Install update') as HTMLButtonElement;
+        button.click();
+        await tick();
+        flushSync();
+
+        expect(actions.installUpdate).toHaveBeenCalledOnce();
+        expect(button.disabled).toBe(true);
+        button.click();
+        expect(actions.installUpdate).toHaveBeenCalledOnce();
+
+        finishInstall();
+        await tick();
+        flushSync();
+        expect(button.disabled).toBe(false);
+    });
+
     it('opens the release page for What\'s new', async () => {
         setState({ phase: 'ready', installable: true, latest: release('1.7.0') });
         setup();
