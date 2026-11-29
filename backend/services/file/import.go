@@ -38,7 +38,8 @@ const (
 
 var (
 	errImportItemLimit  = errors.New("import exceeds the remote item limit")
-	errArchiveScanLimit = errors.New("archive has too many entries to inspect safely")
+	errArchiveScanLimit      = errors.New("archive has too many entries to inspect safely")
+	errArchiveScanByteLimit  = errors.New("archive expands beyond the safe inspection budget")
 )
 
 // ImportPlan is the summary shown in the import dialog before confirming.
@@ -230,7 +231,7 @@ func (s *Service) planFolder(ctx context.Context, root string, encrypt bool, pla
 }
 
 func (s *Service) planArchive(ctx context.Context, p string, encrypt bool, plan *ImportPlan) error {
-	entries, ignored, err := scanArchiveForImport(ctx, p)
+	entries, ignored, err := scanArchiveForImport(ctx, p, s.maxArchiveExtractBytes())
 	plan.Ignored += ignored
 	if err != nil {
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
@@ -280,20 +281,28 @@ func (s *Service) planArchive(ctx context.Context, p string, encrypt bool, plan 
 // scanArchiveForImport streams archive metadata into a bounded, policy-filtered
 // slice. Tar scans stop at the inspection budget; zip still requires Go's
 // central-directory index, but TDrive no longer duplicates an unbounded list.
-func scanArchiveForImport(ctx context.Context, archivePath string) ([]ArchiveEntry, int, error) {
-	return scanArchiveForImportLimit(ctx, archivePath, maxImportArchiveScanEntries)
+func scanArchiveForImport(ctx context.Context, archivePath string, maxUncompressedBytes ...int64) ([]ArchiveEntry, int, error) {
+	return scanArchiveForImportLimit(ctx, archivePath, maxImportArchiveScanEntries, maxUncompressedBytes...)
 }
 
-func scanArchiveForImportLimit(ctx context.Context, archivePath string, maxScanned int) ([]ArchiveEntry, int, error) {
+func scanArchiveForImportLimit(ctx context.Context, archivePath string, maxScanned int, maxUncompressedBytes ...int64) ([]ArchiveEntry, int, error) {
 	if ctx == nil {
 		return nil, 0, fmt.Errorf("archive scan requires a context")
 	}
 	if maxScanned <= 0 {
 		return nil, 0, fmt.Errorf("archive scan limit must be positive")
 	}
+	byteBudget := int64(math.MaxInt64)
+	if len(maxUncompressedBytes) > 0 {
+		byteBudget = maxUncompressedBytes[0]
+	}
+	if byteBudget <= 0 {
+		return nil, 0, fmt.Errorf("archive scan byte limit must be positive")
+	}
 	entries := make([]ArchiveEntry, 0, min(maxImportItems, 256))
 	ignoredRoots := make(map[string]struct{})
 	seen := 0
+	var scannedBytes int64
 	err := forEachArchiveEntry(archivePath, func(entry ArchiveEntry) error {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -301,6 +310,15 @@ func scanArchiveForImportLimit(ctx context.Context, archivePath string, maxScann
 		seen++
 		if seen > maxScanned {
 			return errArchiveScanLimit
+		}
+		// tar.Reader.Next must discard an entry before it can reach the next
+		// header. Reject an over-budget stream at the header, before that discard
+		// decompresses attacker-controlled payload bytes during planning.
+		if !entry.IsDir {
+			if entry.Size < 0 || entry.Size > byteBudget-scannedBytes {
+				return errArchiveScanByteLimit
+			}
+			scannedBytes += entry.Size
 		}
 		if root := ignoredArchiveRoot(entry.RelPath, entry.IsDir); root != "" {
 			if len(ignoredRoots) < maxImportItems {
@@ -680,7 +698,7 @@ func (s *Service) extractArchiveToTemp(ctx context.Context, archivePath, tmpRoot
 	if err != nil {
 		return "", archiveExtractStats{}, err
 	}
-	entries, ignored, err := scanArchiveForImport(ctx, archivePath)
+	entries, ignored, err := scanArchiveForImport(ctx, archivePath, s.maxArchiveExtractBytes())
 	if err != nil {
 		_ = os.RemoveAll(dir)
 		return "", archiveExtractStats{}, err
