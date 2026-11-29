@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import catalogs from '../i18n/catalogs/desktop';
+import { desktopCopyFor } from '../i18n/desktop-copy';
+import { localeOptions } from '../i18n/messages';
 import { recoverLegacyImportBody, recoverLegacyNotice, recoverLegacyNoticeCopy } from './legacy-notice-copy';
 
 describe('recovering saved notification copy', () => {
@@ -78,8 +80,8 @@ describe('recovering saved notification copy', () => {
     it('recovers a saved update from every shipped language', () => {
         const source = 'TDrive {version} is ready';
         const version = 'v2.3.0-rc.1+local';
-        for (const [language, catalog] of Object.entries(catalogs)) {
-            const saved = catalog[source].replace('{version}', version);
+        for (const { id: language } of localeOptions) {
+            const saved = desktopCopyFor(language)(source, { version });
             expect(recoverLegacyNoticeCopy(saved, 'title'), language).toEqual({ source, values: { version } });
         }
     });
