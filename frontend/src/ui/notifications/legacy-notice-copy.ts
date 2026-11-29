@@ -138,6 +138,12 @@ const indexes: Partial<Record<NoticeField | 'bodyRemovedTelegram', NoticeIndex>>
 // output and the raw catalogue strings so that old saved values remain
 // recognizable even when newer brand-name rules intentionally changed their
 // visible spelling (for example, "tdrive" to "TDrive").
+// These translations appeared in saved notices before the catalog wording changed.
+// Keep them as exact aliases so old notifications can still be localized safely.
+const legacyCatalogAliases: Readonly<Record<string, readonly string[]>> = {
+    'Nothing was removed from Telegram.': ['電報中沒有任何內容被刪除。'],
+};
+
 function legacyCatalogValues(source: string): string[] {
     const catalogs = desktopCatalogs as Readonly<Record<string, Readonly<Record<string, string>>>>;
     return Object.values(catalogs).flatMap((catalog) => {
@@ -150,7 +156,7 @@ function indexNoticeSources(sources: readonly string[]): NoticeIndex {
     const exact = new Map<string, string | null>();
     const templates: Template[] = [];
     for (const source of sources) {
-        const variants = new Set([...copies.map((copy) => copy(source)), ...legacyCatalogValues(source)]);
+        const variants = new Set([...copies.map((copy) => copy(source)), ...legacyCatalogValues(source), ...(legacyCatalogAliases[source] ?? [])]);
         for (const text of variants) {
             const [first, ...rest] = text.matchAll(PLACEHOLDER);
             if (first) {
