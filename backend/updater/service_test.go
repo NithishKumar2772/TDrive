@@ -732,6 +732,7 @@ func TestInstalledAPKCanBeOpenedAgainAfterInstallerCancellation(t *testing.T) {
 		target:    Target{Path: path, Kind: "apk"},
 		asset:     &asset,
 		checksums: map[string]string{asset.Name: hex.EncodeToString(digest[:])},
+		opts:      Options{Now: time.Now},
 	}
 	if err := s.Install(); err != nil {
 		t.Fatalf("retrying staged APK installation: %v", err)
@@ -754,6 +755,7 @@ func TestInstalledAPKRetryRejectsModifiedStagedPayload(t *testing.T) {
 		target:    Target{Path: path, Kind: "apk"},
 		asset:     &asset,
 		checksums: map[string]string{asset.Name: hex.EncodeToString(digest[:])},
+		opts:      Options{Now: time.Now},
 	}
 	if err := s.Install(); !errors.Is(err, ErrChecksumMismatch) {
 		t.Fatalf("Install() error = %v, want ErrChecksumMismatch", err)
