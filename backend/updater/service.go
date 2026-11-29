@@ -639,10 +639,13 @@ func (s *Service) snapshotLocked() State {
 // dropping the oldest entry when full: the newest state is the only one that
 // matters to a renderer.
 func (s *Service) emitLocked() {
-	s.lastEmit = s.opts.Now()
+	// An eventless service has no renderer to notify. Check this before reading
+	// the clock: tests and lightweight callers may construct a zero-observer
+	// service without the production defaults supplied by New.
 	if s.events == nil || s.closed {
 		return
 	}
+	s.lastEmit = s.opts.Now()
 	snapshot := s.snapshotLocked()
 	for {
 		select {
