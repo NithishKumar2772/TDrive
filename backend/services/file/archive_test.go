@@ -244,7 +244,7 @@ func TestScanArchiveForImportStopsBeforeDecompressingOverBudgetTarEntry(t *testi
 	}
 	gz := gzip.NewWriter(f)
 	tw := tar.NewWriter(gz)
-	if err := tw.WriteHeader(&tar.Header{Name: "huge.bin", Typeflag: tar.TypeReg, Mode: 0o644, Size: 1 << 30}); err != nil {
+	if err := tw.WriteHeader(&tar.Header{Name: "../unsafe.bin", Typeflag: tar.TypeReg, Mode: 0o644, Size: 1 << 30}); err != nil {
 		t.Fatal(err)
 	}
 	// The header is enough to prove the scan rejects the entry. Do not write
