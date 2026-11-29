@@ -21,8 +21,9 @@ import (
 // ArchiveEntry describes one safe member of an archive.
 type ArchiveEntry struct {
 	RelPath string // cleaned, forward-slash path relative to the archive root
-	Size    int64  // uncompressed size in bytes (0 for directories)
+	Size    int64  // uncompressed size in bytes
 	IsDir   bool
+	skip    bool // unsafe or non-regular archive member; reported only to bounded scanners
 }
 
 type archiveKind int
@@ -77,6 +78,9 @@ func sanitizeArchivePath(name string) (rel string, ok bool) {
 func ScanArchive(p string) ([]ArchiveEntry, error) {
 	var entries []ArchiveEntry
 	err := forEachArchiveEntry(p, func(entry ArchiveEntry) error {
+		if entry.skip {
+			return nil
+		}
 		entries = append(entries, entry)
 		return nil
 	})
@@ -114,14 +118,20 @@ func forEachZipEntry(p string, fn func(ArchiveEntry) error) error {
 	for _, f := range zr.File {
 		fi := f.FileInfo()
 		if fi.Mode()&os.ModeSymlink != 0 {
+			if err := fn(ArchiveEntry{Size: int64(min(f.UncompressedSize64, uint64(math.MaxInt64))), skip: true}); err != nil {
+				return err
+			}
 			continue
 		}
 		rel, ok := sanitizeArchivePath(f.Name)
 		if !ok {
+			if err := fn(ArchiveEntry{Size: int64(min(f.UncompressedSize64, uint64(math.MaxInt64))), skip: true}); err != nil {
+				return err
+			}
 			continue
 		}
 		if fi.IsDir() {
-			if err := fn(ArchiveEntry{RelPath: rel, IsDir: true}); err != nil {
+			if err := fn(ArchiveEntry{RelPath: rel, Size: int64(min(f.UncompressedSize64, uint64(math.MaxInt64))), IsDir: true}); err != nil {
 				return err
 			}
 			continue
@@ -180,11 +190,14 @@ func forEachTarEntry(p string, gzipped bool, fn func(ArchiveEntry) error) error 
 			}
 			rel, ok := sanitizeArchivePath(hdr.Name)
 			if !ok {
+				if err := fn(ArchiveEntry{Size: hdr.Size, skip: true}); err != nil {
+					return err
+				}
 				continue
 			}
 			switch {
 			case isTarDir(hdr):
-				if err := fn(ArchiveEntry{RelPath: rel, IsDir: true}); err != nil {
+				if err := fn(ArchiveEntry{RelPath: rel, Size: hdr.Size, IsDir: true}); err != nil {
 					return err
 				}
 			case isTarRegular(hdr):
@@ -192,7 +205,12 @@ func forEachTarEntry(p string, gzipped bool, fn func(ArchiveEntry) error) error 
 					return err
 				}
 			default:
-				// symlink, hardlink, device, fifo: skip
+				// symlink, hardlink, device, fifo: report the size to bounded
+				// scanners before skipping; tar.Reader.Next must decompress their
+				// payloads too before it can reach the next header.
+				if err := fn(ArchiveEntry{Size: hdr.Size, skip: true}); err != nil {
+					return err
+				}
 			}
 		}
 	})
