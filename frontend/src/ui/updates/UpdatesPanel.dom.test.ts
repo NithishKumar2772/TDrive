@@ -139,6 +139,27 @@ describe('UpdatesPanel', () => {
         expect(actions.installUpdate).toHaveBeenCalledOnce();
     });
 
+    it('asks before opening the Android installer when an update would interrupt work', async () => {
+        appVersionInfo.set({ version: '1.6.0', os: 'android', arch: 'arm64', devBuild: false });
+        vi.mocked(actions.getRestartRisks).mockResolvedValueOnce(['An upload is in progress and will be cancelled.']);
+        setState({ phase: 'ready', installable: true, latest: release('1.7.0') });
+        setup();
+
+        byText('Install update')!.click();
+        await tick();
+        await Promise.resolve();
+        await Promise.resolve();
+        flushSync();
+
+        expect(actions.getRestartRisks).toHaveBeenCalledOnce();
+        expect(actions.installUpdate).not.toHaveBeenCalled();
+        expect(host?.textContent).toContain('An upload is in progress');
+
+        byText('Continue to installer')!.click();
+        flushSync();
+        expect(actions.installUpdate).toHaveBeenCalledOnce();
+    });
+
     it('opens the release page for What\'s new', async () => {
         setState({ phase: 'ready', installable: true, latest: release('1.7.0') });
         setup();
