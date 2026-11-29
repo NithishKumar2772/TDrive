@@ -4,6 +4,8 @@ import (
 	"archive/tar"
 	"archive/zip"
 	"compress/gzip"
+	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -231,5 +233,33 @@ func TestTarHardlinksAreSkipped(t *testing.T) {
 	}
 	if !streamed["real.txt"] {
 		t.Fatal("regular file should be streamed")
+	}
+}
+
+func TestScanArchiveForImportStopsBeforeDecompressingOverBudgetTarEntry(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "oversized.tar.gz")
+	f, err := os.Create(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gz := gzip.NewWriter(f)
+	tw := tar.NewWriter(gz)
+	if err := tw.WriteHeader(&tar.Header{Name: "huge.bin", Typeflag: tar.TypeReg, Mode: 0o644, Size: 1 << 30}); err != nil {
+		t.Fatal(err)
+	}
+	// The header is enough to prove the scan rejects the entry. Do not write
+	// its declared gigabyte body; the scanner must stop before tar.Reader.Next
+	// tries to discard/decompress it.
+	_ = tw.Close()
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	_, _, err = scanArchiveForImportLimit(context.Background(), p, 10, 1024)
+	if !errors.Is(err, errArchiveScanByteLimit) {
+		t.Fatalf("scan error = %v, want errArchiveScanByteLimit", err)
 	}
 }
