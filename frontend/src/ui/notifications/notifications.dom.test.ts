@@ -156,7 +156,7 @@ describe('notification interaction controls', () => {
             onPauseAll: vi.fn(),
             onResumeAll: vi.fn(),
         });
-        const toast = host.querySelector('.toast');
+        const toast = host.querySelector('.toast:not([aria-hidden="true"])');
         const closeButton = host.querySelector<HTMLButtonElement>('.toast-close');
         if (!toast || !closeButton) throw new Error('Expected a toast with a close control');
 
@@ -167,18 +167,19 @@ describe('notification interaction controls', () => {
         expect(onDismiss).toHaveBeenCalledWith('toast-1');
     });
 
-    it('keeps banners off the Activity view, which already lists them', () => {
+    it('keeps banners off the Activity view, which already lists them', async () => {
         toasts.set([makeToast()]);
         const host = mountComponent(ToastStack, {
             onDismiss: vi.fn(), onPauseToast: vi.fn(), onResumeToast: vi.fn(), onPauseAll: vi.fn(), onResumeAll: vi.fn(),
         });
-        expect(host.querySelector('.toast')).not.toBeNull();
+        expect(host.querySelector('.toast:not([aria-hidden="true"])')).not.toBeNull();
         openActivity();
         flushSync();
-        expect(host.querySelector('.toast')).toBeNull();
+        expect(host.querySelector('.toast:not([aria-hidden="true"])')).toBeNull();
+        await new Promise((resolve) => setTimeout(resolve, 200));
         closeActivity();
         flushSync();
-        expect(host.querySelector('.toast')).not.toBeNull();
+        expect(host.querySelector('.toast:not([aria-hidden="true"])')).not.toBeNull();
     });
 
     it('exposes transfer progress without creating a live region for each tick', () => {
